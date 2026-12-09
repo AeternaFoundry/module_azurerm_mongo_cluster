@@ -49,5 +49,15 @@ resource "azurerm_mongo_cluster" "mongo_clusters" {
       source_id         = restore.value.source_id
     }
   }
+
+  dynamic "timeouts" {
+    for_each = each.value.timeouts != null ? [each.value.timeouts] : []
+    content {
+      create = timeouts.value.create
+      delete = timeouts.value.delete
+      read   = timeouts.value.read
+      update = timeouts.value.update
+    }
+  }
 }
 

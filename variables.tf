@@ -7,8 +7,8 @@ Required:
     - resource_group_name
 Optional:
     - administrator_password
-    - administrator_password_key_vault_id (alternative to administrator_password - read from Key Vault instead)
-    - administrator_password_key_vault_secret_name (alternative to administrator_password - read from Key Vault instead)
+    - administrator_password_key_vault_id (with administrator_password_key_vault_secret_name, reads administrator_password from Key Vault instead)
+    - administrator_password_key_vault_secret_name (with administrator_password_key_vault_id, reads administrator_password from Key Vault instead)
     - administrator_username
     - authentication_methods
     - compute_tier
@@ -33,6 +33,11 @@ Optional:
     - restore (block):
         - point_in_time_utc (required)
         - source_id (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -69,6 +74,173 @@ EOT
       point_in_time_utc = string
       source_id         = string
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        can(regex("^[a-z\\d]([-a-z\\d]{1,38}[a-z\\d])$", v.name))
+      )
+    ])
+    error_message = "`name` must be between 3 and 40 characters. It can contain only lowercase letters, numbers, and hyphens (-). It must start and end with a lowercase letter or number."
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.administrator_username == null || (length(v.administrator_username) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.create_mode == null || (contains(["Default", "GeoReplica", "PointInTimeRestore"], v.create_mode))
+      )
+    ])
+    error_message = "must be one of: Default, GeoReplica, PointInTimeRestore"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.identity == null || (contains(["UserAssigned"], v.identity.type))
+      )
+    ])
+    error_message = "must be one of: UserAssigned"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.preview_features == null || (alltrue([for x in v.preview_features : length(x) > 0]))
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.shard_count == null || (v.shard_count >= 1)
+      )
+    ])
+    error_message = "must be at least 1"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.source_location == null || (length(v.source_location) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.administrator_password == null || (length(v.administrator_password) > 0)
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.authentication_methods == null || (alltrue([for x in v.authentication_methods : contains(["MicrosoftEntraID", "NativeAuth"], x)]))
+      )
+    ])
+    error_message = "must be one of: MicrosoftEntraID, NativeAuth"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.compute_tier == null || (contains(["Free", "M10", "M20", "M25", "M30", "M40", "M50", "M60", "M80", "M200"], v.compute_tier))
+      )
+    ])
+    error_message = "must be one of: Free, M10, M20, M25, M30, M40, M50, M60, M80, M200"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.high_availability_mode == null || (contains(["Disabled", "ZoneRedundantPreferred"], v.high_availability_mode))
+      )
+    ])
+    error_message = "must be one of: Disabled, ZoneRedundantPreferred"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.public_network_access == null || (contains(["Disabled", "Enabled"], v.public_network_access))
+      )
+    ])
+    error_message = "must be one of: Disabled, Enabled"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.storage_size_in_gb == null || (v.storage_size_in_gb >= 32 && v.storage_size_in_gb <= 32768)
+      )
+    ])
+    error_message = "must be between 32 and 32768"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.storage_type == null || (contains(["PremiumSSD", "PremiumSSDv2"], v.storage_type))
+      )
+    ])
+    error_message = "must be one of: PremiumSSD, PremiumSSDv2"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.version == null || (contains(["5.0", "6.0", "7.0", "8.0"], v.version))
+      )
+    ])
+    error_message = "must be one of: 5.0, 6.0, 7.0, 8.0"
+  }
+  # Note: 15 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
