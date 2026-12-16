@@ -6,25 +6,26 @@ data "azurerm_key_vault_secret" "administrator_password" {
 resource "azurerm_mongo_cluster" "mongo_clusters" {
   for_each = var.mongo_clusters
 
-  location               = each.value.location
-  name                   = each.value.name
-  resource_group_name    = each.value.resource_group_name
-  storage_type           = each.value.storage_type
-  storage_size_in_gb     = each.value.storage_size_in_gb
-  source_server_id       = each.value.source_server_id
-  source_location        = each.value.source_location
-  shard_count            = each.value.shard_count
-  public_network_access  = each.value.public_network_access
-  preview_features       = each.value.preview_features
-  high_availability_mode = each.value.high_availability_mode
-  data_api_mode_enabled  = each.value.data_api_mode_enabled
-  create_mode            = each.value.create_mode
-  compute_tier           = each.value.compute_tier
-  authentication_methods = each.value.authentication_methods
-  administrator_username = each.value.administrator_username
-  administrator_password = each.value.administrator_password != null ? each.value.administrator_password : try(data.azurerm_key_vault_secret.administrator_password[each.key].value, null)
-  tags                   = each.value.tags
-  version                = each.value.version
+  location                         = each.value.location
+  name                             = each.value.name
+  resource_group_name              = each.value.resource_group_name
+  administrator_password           = each.value.administrator_password != null ? each.value.administrator_password : try(data.azurerm_key_vault_secret.administrator_password[each.key].value, null)
+  administrator_username           = each.value.administrator_username
+  authentication_methods           = each.value.authentication_methods
+  compute_tier                     = each.value.compute_tier
+  cosmos_db_network_bypass_enabled = each.value.cosmos_db_network_bypass_enabled
+  create_mode                      = each.value.create_mode
+  data_api_mode_enabled            = each.value.data_api_mode_enabled
+  high_availability_mode           = each.value.high_availability_mode
+  preview_features                 = each.value.preview_features
+  public_network_access            = each.value.public_network_access
+  shard_count                      = each.value.shard_count
+  source_location                  = each.value.source_location
+  source_server_id                 = each.value.source_server_id
+  storage_size_in_gb               = each.value.storage_size_in_gb
+  storage_type                     = each.value.storage_type
+  tags                             = each.value.tags
+  version                          = each.value.version
 
   dynamic "customer_managed_key" {
     for_each = each.value.customer_managed_key != null ? [each.value.customer_managed_key] : []

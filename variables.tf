@@ -12,6 +12,7 @@ Optional:
     - administrator_username
     - authentication_methods
     - compute_tier
+    - cosmos_db_network_bypass_enabled
     - create_mode
     - data_api_mode_enabled
     - high_availability_mode
@@ -44,22 +45,23 @@ EOT
     location                                     = string
     name                                         = string
     resource_group_name                          = string
-    storage_type                                 = optional(string)
-    storage_size_in_gb                           = optional(number)
-    source_server_id                             = optional(string)
-    source_location                              = optional(string)
-    shard_count                                  = optional(number)
-    public_network_access                        = optional(string)
-    preview_features                             = optional(list(string))
-    high_availability_mode                       = optional(string)
-    data_api_mode_enabled                        = optional(bool)
-    create_mode                                  = optional(string)
-    compute_tier                                 = optional(string)
-    authentication_methods                       = optional(set(string))
-    administrator_username                       = optional(string)
     administrator_password                       = optional(string)
     administrator_password_key_vault_id          = optional(string)
     administrator_password_key_vault_secret_name = optional(string)
+    administrator_username                       = optional(string)
+    authentication_methods                       = optional(set(string))
+    compute_tier                                 = optional(string)
+    cosmos_db_network_bypass_enabled             = optional(bool)
+    create_mode                                  = optional(string)
+    data_api_mode_enabled                        = optional(bool)
+    high_availability_mode                       = optional(string)
+    preview_features                             = optional(list(string))
+    public_network_access                        = optional(string)
+    shard_count                                  = optional(number)
+    source_location                              = optional(string)
+    source_server_id                             = optional(string)
+    storage_size_in_gb                           = optional(number)
+    storage_type                                 = optional(string)
     tags                                         = optional(map(string))
     version                                      = optional(string)
     customer_managed_key = optional(object({
@@ -81,6 +83,14 @@ EOT
       update = optional(string)
     }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        (v.administrator_password_key_vault_id == null) == (v.administrator_password_key_vault_secret_name == null)
+      )
+    ])
+    error_message = "must set both administrator_password_key_vault_id and administrator_password_key_vault_secret_name, or neither"
+  }
   validation {
     condition = alltrue([
       for k, v in var.mongo_clusters : (
@@ -124,6 +134,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.mongo_clusters : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
         v.administrator_username == null || (length(v.administrator_username) > 0)
       )
     ])
@@ -135,7 +153,15 @@ EOT
         v.create_mode == null || (contains(["Default", "GeoReplica", "PointInTimeRestore"], v.create_mode))
       )
     ])
-    error_message = "must be one of: Default, GeoReplica, PointInTimeRestore"
+    error_message = "must be one of: \"Default\", \"GeoReplica\", \"PointInTimeRestore\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.customer_managed_key == null || (can(regex("^(/[^/]+/[^/]+)+$", v.customer_managed_key.user_assigned_identity_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -143,7 +169,15 @@ EOT
         v.identity == null || (contains(["UserAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned"
+    error_message = "must be one of: \"UserAssigned\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.identity == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))]))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -152,6 +186,14 @@ EOT
       )
     ])
     error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
+        v.restore == null || (can(regex("^(/[^/]+/[^/]+)+$", v.restore.source_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
   }
   validation {
     condition = alltrue([
@@ -172,6 +214,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.mongo_clusters : (
+        v.source_server_id == null || (can(regex("^(/[^/]+/[^/]+)+$", v.source_server_id)))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mongo_clusters : (
         v.administrator_password == null || (length(v.administrator_password) > 0)
       )
     ])
@@ -183,7 +233,7 @@ EOT
         v.authentication_methods == null || (alltrue([for x in v.authentication_methods : contains(["MicrosoftEntraID", "NativeAuth"], x)]))
       )
     ])
-    error_message = "must be one of: MicrosoftEntraID, NativeAuth"
+    error_message = "must be one of: \"MicrosoftEntraID\", \"NativeAuth\""
   }
   validation {
     condition = alltrue([
@@ -191,7 +241,7 @@ EOT
         v.compute_tier == null || (contains(["Free", "M10", "M20", "M25", "M30", "M40", "M50", "M60", "M80", "M200"], v.compute_tier))
       )
     ])
-    error_message = "must be one of: Free, M10, M20, M25, M30, M40, M50, M60, M80, M200"
+    error_message = "must be one of: \"Free\", \"M10\", \"M20\", \"M25\", \"M30\", \"M40\", \"M50\", \"M60\", \"M80\", \"M200\""
   }
   validation {
     condition = alltrue([
@@ -199,7 +249,7 @@ EOT
         v.high_availability_mode == null || (contains(["Disabled", "ZoneRedundantPreferred"], v.high_availability_mode))
       )
     ])
-    error_message = "must be one of: Disabled, ZoneRedundantPreferred"
+    error_message = "must be one of: \"Disabled\", \"ZoneRedundantPreferred\""
   }
   validation {
     condition = alltrue([
@@ -207,7 +257,7 @@ EOT
         v.public_network_access == null || (contains(["Disabled", "Enabled"], v.public_network_access))
       )
     ])
-    error_message = "must be one of: Disabled, Enabled"
+    error_message = "must be one of: \"Disabled\", \"Enabled\""
   }
   validation {
     condition = alltrue([
@@ -223,7 +273,7 @@ EOT
         v.storage_type == null || (contains(["PremiumSSD", "PremiumSSDv2"], v.storage_type))
       )
     ])
-    error_message = "must be one of: PremiumSSD, PremiumSSDv2"
+    error_message = "must be one of: \"PremiumSSD\", \"PremiumSSDv2\""
   }
   validation {
     condition = alltrue([
@@ -239,8 +289,8 @@ EOT
         v.version == null || (contains(["5.0", "6.0", "7.0", "8.0"], v.version))
       )
     ])
-    error_message = "must be one of: 5.0, 6.0, 7.0, 8.0"
+    error_message = "must be one of: \"5.0\", \"6.0\", \"7.0\", \"8.0\""
   }
-  # Note: 15 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 6 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
